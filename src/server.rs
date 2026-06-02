@@ -1,7 +1,7 @@
 use rmcp::{
     ErrorData as McpError, ServerHandler,
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
-    model::{ServerCapabilities, ServerInfo},
+    model::{Implementation, ServerCapabilities, ServerInfo},
     schemars, tool, tool_handler, tool_router,
 };
 use serde::Deserialize;
@@ -220,7 +220,26 @@ impl ServerHandler for GitOrgServer {
                     .to_string(),
             ),
             capabilities: ServerCapabilities::builder().enable_tools().build(),
+            server_info: Implementation {
+                name: "gitorg-mcp".to_string(),
+                version: env!("CARGO_PKG_VERSION").to_string(),
+                ..Default::default()
+            },
             ..Default::default()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::github::GitHubClient;
+
+    #[test]
+    fn advertises_gitorg_mcp_identity() {
+        let server = GitOrgServer::new(GitHubClient::new("test-token".to_string()));
+        let info = server.get_info();
+        assert_eq!(info.server_info.name, "gitorg-mcp");
+        assert_eq!(info.server_info.version, env!("CARGO_PKG_VERSION"));
     }
 }
