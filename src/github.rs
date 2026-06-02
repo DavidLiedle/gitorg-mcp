@@ -317,10 +317,10 @@ impl GitHubClient {
             .collect();
 
         match sort.unwrap_or("activity") {
-            "stars" => summaries.sort_by(|a, b| b.stars.cmp(&a.stars)),
-            "name" => summaries.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase())),
-            "staleness" => summaries.sort_by(|a, b| b.days_since_push.cmp(&a.days_since_push)),
-            _ => summaries.sort_by(|a, b| a.days_since_push.cmp(&b.days_since_push)), // activity
+            "stars" => summaries.sort_by_key(|b| std::cmp::Reverse(b.stars)),
+            "name" => summaries.sort_by_key(|a| a.name.to_lowercase()),
+            "staleness" => summaries.sort_by_key(|b| std::cmp::Reverse(b.days_since_push)),
+            _ => summaries.sort_by_key(|a| a.days_since_push), // activity
         }
 
         Ok(summaries)
@@ -356,7 +356,7 @@ impl GitHubClient {
             })
             .collect();
 
-        stale.sort_by(|a, b| b.days_stale.cmp(&a.days_stale));
+        stale.sort_by_key(|b| std::cmp::Reverse(b.days_stale));
         Ok(stale)
     }
 
@@ -430,29 +430,27 @@ impl GitHubClient {
                 *lang_map.entry(lang.clone()).or_insert(0usize) += 1;
             }
 
-            if r.stargazers_count > 0 {
-                if most_starred
+            if r.stargazers_count > 0
+                && most_starred
                     .as_ref()
-                    .map_or(true, |m| r.stargazers_count > m.count)
-                {
-                    most_starred = Some(RepoRef {
-                        org: org.clone(),
-                        name: r.name.clone(),
-                        count: r.stargazers_count,
-                    });
-                }
+                    .is_none_or(|m| r.stargazers_count > m.count)
+            {
+                most_starred = Some(RepoRef {
+                    org: org.clone(),
+                    name: r.name.clone(),
+                    count: r.stargazers_count,
+                });
             }
-            if r.forks_count > 0 {
-                if most_forked
+            if r.forks_count > 0
+                && most_forked
                     .as_ref()
-                    .map_or(true, |m| r.forks_count > m.count)
-                {
-                    most_forked = Some(RepoRef {
-                        org: org.clone(),
-                        name: r.name.clone(),
-                        count: r.forks_count,
-                    });
-                }
+                    .is_none_or(|m| r.forks_count > m.count)
+            {
+                most_forked = Some(RepoRef {
+                    org: org.clone(),
+                    name: r.name.clone(),
+                    count: r.forks_count,
+                });
             }
         }
 
@@ -460,7 +458,7 @@ impl GitHubClient {
             .into_iter()
             .map(|(language, count)| LanguageCount { language, count })
             .collect();
-        languages.sort_by(|a, b| b.count.cmp(&a.count));
+        languages.sort_by_key(|b| std::cmp::Reverse(b.count));
 
         Ok(OrgStats {
             total_repos: repos.len(),
@@ -531,16 +529,16 @@ impl GitHubClient {
             }
         }
 
-        active.sort_by(|a, b| a.days_since_push.cmp(&b.days_since_push));
+        active.sort_by_key(|a| a.days_since_push);
         active.truncate(10);
-        stale.sort_by(|a, b| b.days_stale.cmp(&a.days_stale));
+        stale.sort_by_key(|b| std::cmp::Reverse(b.days_stale));
         stale.truncate(10);
 
         let mut languages: Vec<LanguageCount> = lang_map
             .into_iter()
             .map(|(language, count)| LanguageCount { language, count })
             .collect();
-        languages.sort_by(|a, b| b.count.cmp(&a.count));
+        languages.sort_by_key(|b| std::cmp::Reverse(b.count));
         languages.truncate(5);
 
         // Fetch recent issues (up to 3 per repo, top 10 total)
